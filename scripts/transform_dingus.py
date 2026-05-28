@@ -10,6 +10,6 @@ path, src, tgt, coords_json = sys.argv[1:]
 coords = np.array(json.loads(coords_json), float)
 grp = zarr.open_group(path)
 g = OmeZarrTransformGraph()
-g.add_scene(grp)
+g.add_group(grp, True)
 out = g.transform(src, tgt, coords)
 print(json.dumps({"coordinates": out.tolist()}))

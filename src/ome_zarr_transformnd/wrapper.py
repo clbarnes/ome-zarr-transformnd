@@ -255,6 +255,24 @@ class OmeZarrTransformGraph:
 
         return total
 
+    def add_group(self, group: Group, recursion: int = 0) -> int:
+        """Add any coordinate transformations or systems found in this group.
+
+        If `recursion > 0`, also looks in descendant groups to the given number of levels
+        (1 for children, 2 for grandchildren etc.).
+        If `recursion < 0`, looks in all descendant groups.
+        """
+        total = 0
+        total += self.add_scene(group)
+        total += self.add_multiscales(group)
+        if not recursion:
+            return total
+
+        for _, grp in group.groups():
+            total += self.add_group(grp, recursion - 1)
+
+        return total
+
     def _normalise_id(self, key: str | CoordinateSystemId):
         if isinstance(key, str):
             key = self.coordinate_systems_by_name[key]
