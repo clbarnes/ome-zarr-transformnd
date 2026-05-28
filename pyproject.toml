@@ -20,4 +20,17 @@ ome-zarr-transformations-conformance = { git = "https://github.com/clbarnes/ome_
 transformnd = { git = "https://github.com/clbarnes/transformnd.git", branch = "fixes" }
 
 [dependency-groups]
+dev = [
+    {include-group = "test"},
+    {include-group = "lint"},
+    {include-group = "doc"},
+]
+doc = [
+    "pdoc>=16.0.0",
+]
+lint = [
+    "mypy>=2.1.0",
+    "prek>=0.4.3",
+    "ruff>=0.15.14",
+]
 test = ["ome-zarr-transformations-conformance>=0.1.2", "pytest>=9.0.3"]

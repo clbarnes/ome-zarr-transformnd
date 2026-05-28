@@ -1,4 +1,3 @@
-from typing import NamedTuple
 from zarr import Group, Array
 
 type ZarrNode = Group | Array

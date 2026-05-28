@@ -85,7 +85,7 @@ class OmeZarrTransform(Transform):
     @classmethod
     def from_metadata(cls, node: Group, metadata: dict[str, Any]) -> Self:
         """Performs limited validation of the metadata or group structure."""
-        t = None
+        t: Transform | None = None
         tp = metadata["type"]
 
         input_id = None
@@ -165,7 +165,7 @@ class OmeZarrTransformGraph:
             dict()
         )
         self.coordinate_systems_by_name: dict[str, CoordinateSystemId] = dict()
-        self.graph = TransformGraph()
+        self.graph: TransformGraph = TransformGraph()
 
     def add_array_coordinate_system(self, node: Array):
         csid = CoordinateSystemId(node.path, None)
@@ -174,14 +174,14 @@ class OmeZarrTransformGraph:
     def add_named_coordinate_system(self, node_path: str, metadata: dict[str, Any]):
         name = metadata["name"]
         csid = CoordinateSystemId(node_path, name)
-        if existing := self.coordinate_systems_metadata.get(csid):
-            if metadata != existing:
+        if existing_system := self.coordinate_systems_metadata.get(csid):
+            if metadata != existing_system:
                 logger.warning(f"Overwriting metadata for coordinate system {csid}")
                 self.coordinate_systems_metadata[csid] = metadata
             return
-        elif existing := self.coordinate_systems_by_name.get(name):
+        elif existing_csid := self.coordinate_systems_by_name.get(name):
             raise ValueError(
-                f"Non-unique coordinate system name '{name}' found at paths {existing.path} and {node_path}"
+                f"Non-unique coordinate system name '{name}' found at paths {existing_csid.path} and {node_path}"
             )
 
         self.coordinate_systems_by_name[name] = csid
@@ -201,7 +201,7 @@ class OmeZarrTransformGraph:
         return self.graph.transform(source, target, coords, simplify=simplify)
 
     def add_transforms(self, transforms: Iterable[OmeZarrTransform]):
-        to_add = []
+        to_add: list[Transform] = []
         for t in transforms:
             to_add.append(t)
             if inv := t.invert():
@@ -210,22 +210,23 @@ class OmeZarrTransformGraph:
         return self.graph.add_transforms(to_add)
 
     def add_scene(self, group: Group) -> int:
-        scene = group.attrs.get("ome", dict()).get("scene")
+        scene = group.attrs.get("ome", dict()).get("scene")  # type: ignore
         if scene is None:
             return 0
 
-        systems = scene.get("coordinateSystems", [])
+        systems: list[dict[str, Any]] = scene.get("coordinateSystems", [])  # type:ignore
         for system in systems:
             self.add_named_coordinate_system(group.path, system)
 
-        transforms = scene.get("coordinateTransformations", [])
+        transforms: list[dict[str, Any]] = scene.get("coordinateTransformations", [])  # type: ignore
         return self.add_transforms(
             (OmeZarrTransform.from_metadata(group, t) for t in transforms)
         )
 
     def add_multiscales(self, group: Group) -> int:
         total = 0
-        multiscales = group.attrs.get("ome", dict()).get("multiscales")
+        ome: dict[str, Any] = group.attrs.get("ome", dict())  # type: ignore
+        multiscales: list[dict[str, Any]] = ome.get("multiscales")  # type: ignore
         if not multiscales:
             return total
 
@@ -233,10 +234,12 @@ class OmeZarrTransformGraph:
             for cs in multiscale["coordinateSystems"]:
                 self.add_named_coordinate_system(group.path, cs)
 
-            for transforms in multiscale.get("coordinateTransformations"):
-                total += self.add_transforms(
-                    (OmeZarrTransform.from_metadata(group, t) for t in transforms)
-                )
+            transforms: list[dict[str, Any]] = multiscale.get(
+                "coordinateTransformations", []
+            )  # type: ignore
+            total += self.add_transforms(
+                (OmeZarrTransform.from_metadata(group, t) for t in transforms)
+            )
 
             for dataset in multiscale["datasets"]:
                 arr = group.get(dataset["path"])
